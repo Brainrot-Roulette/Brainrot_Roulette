@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>ブレインロッドルーレット（プロトタイプ）</title>
+
+<!-- Basic mobile-safe styles and fonts -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600;800&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg: #3b2f2a;
+    --panel: #4b3c36;
+    --accent: #f2c94c;
+    --muted: #bfaea2;
+    --glass: rgba(255,255,255,0.06);
+    --card: #fff7e6;
+    --primary: #ffd873;
+    --ssr: #ff6b6b;
+    --sr: #ff9f43;
+    --r: #6bc1ff;
+    --n: #6bd98a;
+    --shadow: rgba(0,0,0,0.35);
+  }
+  html,body{
+    height:100%;
+    margin:0;
+    font-family: "Noto Sans JP", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(180deg, #2f2420 0%, #3b2f2a 100%);
+    color: #fff;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* App container centered for desktop, full for mobile */
+  .app {
+    max-width:420px;
+    margin: 18px auto;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.06));
+    border-radius:18px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+    min-height:calc(100vh - 36px);
+  }
+
+  header.app-header{
+    padding:14px 16px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.12), rgba(0,0,0,0.05));
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  header .title{
+    font-weight:800;
+    font-size:18px;
+    letter-spacing:1px;
+  }
+  header .sub{
+    color:var(--muted);
+    font-size:12px;
+  }
+
+  main.app-body{
+    padding:16px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    flex:1;
+  }
+
+  .wheel-wrap{
+    background:var(--panel);
+    border-radius:12px;
+    padding:12px;
+    box-shadow: inset 0 -4px 12px rgba(0,0,0,0.25);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:10px;
+  }
+
+  /* wheel container: responsive size */
+  .wheel {
+    width: 86%;
+    max-width:320px;
+    aspect-ratio:1/1;
+    position:relative;
+  }
+
+  /* central spin button */
+  .spin-btn {
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+    background:linear-gradient(180deg,var(--primary), #f5b83a);
+    border-radius:12px;
+    padding:12px 20px;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.3);
+    font-weight:800;
+    color:#2b1a00;
+    font-size:18px;
+    user-select:none;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  .status-row{
+    display:flex;
+    justify-content:space-between;
+    gap:8px;
+    width:100%;
+  }
+  .status {
+    flex:1;
+    background:var(--glass);
+    border-radius:10px;
+    padding:10px;
+    text-align:center;
+    font-weight:700;
+    color:var(--card);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25) inset;
+  }
+  .status small { display:block; font-weight:500; color:var(--muted); font-size:12px; margin-top:6px;}
+
+  /* result card */
+  .result-card{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02));
+    padding:10px;
+    border-radius:10px;
+    width:100%;
+    text-align:center;
+    min-height:72px;
+  }
+  .result-card h3{ margin:6px 0; font-size:18px; }
+  .coins-big{ font-weight:900; font-size:20px; color:var(--accent); }
+
+  /* action row */
+  .action-row{
+    display:flex;
+    gap:8px;
+    margin-top:6px;
+  }
+  .btn{
+    flex:1;
+    padding:10px;
+    border-radius:10px;
+    background:var(--accent);
+    color:#2b1a00;
+    font-weight:800;
+    text-align:center;
+    box-shadow:0 6px 12px rgba(0,0,0,0.25);
+  }
+  .btn.ghost{
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.06);
+    color:var(--muted);
+    font-weight:700;
+  }
+
+  /* collection list */
+  .collection{
+    display:flex;
+    overflow:auto;
+    gap:8px;
+    padding-bottom:8px;
+  }
+  .card-item{
+    min-width:84px;
+    background:linear-gradient(180deg,#ffffff08,#00000006);
+    border-radius:10px;
+    padding:8px;
+    text-align:center;
+    color:var(--card);
+    box-shadow: 0 6px 12px rgba(0,0,0,0.25);
+  }
+  .rarity-SSR{ border:2px solid var(--ssr); }
+  .rarity-SR{ border:2px solid var(--sr); }
+  .rarity-R{ border:2px solid var(--r); }
+  .rarity-N{ border:2px solid var(--n); }
+
+  .history{
+    max-height:120px;
+    overflow:auto;
+    padding:8px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02));
+    border-radius:10px;
+    font-size:13px;
+    color:var(--muted);
+  }
+
+  footer.app-footer{
+    padding:12px;
+    display:flex;
+    justify-content:space-between;
+    background: linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.02));
+  }
+
+  /* small screens niceties */
+  @media (max-width:420px){
+    .app{ margin:8px; min-height:calc(100vh - 16px); }
+    .spin-btn{ font-size:16px; padding:10px 16px;}
+  }
+
+  /* subtle animation helper */
+  .float{
+    animation: floaty 3.2s ease-in-out infinite;
+  }
+  @keyframes floaty {
+    0% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+    100% { transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="app-header">
+    <div>
+      <div class="title">ブレインロッドルーレット</div>
+      <div class="sub">縦画面プロトタイプ — ゲーム内通貨のみ</div>
+    </div>
+    <div>
+      <button id="open-settings" class="btn ghost" style="padding:6px 10px;font-weight:700;">設定</button>
+    </div>
+  </header>
+
+  <main class="app-body">
+    <!-- Wheel + spin -->
+    <div class="wheel-wrap">
+      <div class="wheel" id="wheel-root" aria-hidden="true"></div>
+
+      <!-- central spin provided via JS inside wheel -->
+      <div style="width:100%;display:flex;justify-content:center;">
+        <div class="status-row" style="max-width:360px;">
+          <div class="status">
+            <div id="coin-balance">0</div>
+            <small>コイン残高</small>
+          </div>
+          <div class="status">
+            <div id="ticket-count">0</div>
+            <small>スピンチケット</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="result-card" id="result-card">
+        <h3 id="result-title">スピンしてね！</h3>
+        <div id="result-detail" style="font-weight:700;color:var(--muted);">ここに結果が表示されます</div>
+      </div>
+
+      <div class="action-row">
+        <div class="btn" id="spin-once">1回スピン</div>
+        <div class="btn ghost" id="spin-10">10回連続</div>
+      </div>
+    </div>
+
+    <!-- collection & history -->
+    <div style="display:flex;gap:8px;">
+      <div style="flex:1;">
+        <div style="font-weight:800;margin-bottom:8px;">図鑑</div>
+        <div class="collection" id="collection"></div>
+      </div>
+      <div style="width:140px;">
+        <div style="font-weight:800;margin-bottom:8px;">スピン履歴</div>
+        <div class="history" id="history"></div>
+      </div>
+    </div>
+
+    <!-- probability + EV tool -->
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div style="flex:1;">
+          <div style="font-weight:800;margin-bottom:6px;">確率 / 報酬</div>
+          <div style="font-size:13px;color:var(--muted);">
+            SSR: <span id="p-SSR">1%</span> (500コイン) |
+            SR: <span id="p-SR">5%</span> (200コイン) |
+            R: <span id="p-R">20%</span> (50コイン) |
+            N: <span id="p-N">74%</span> (10コイン)
+          </div>
+        </div>
+        <div style="width:160px;text-align:right;">
+          <div style="font-weight:800;">期待値 (EV)</div>
+          <div id="ev-val" style="color:var(--muted);">計算中</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;">
+        <input id="client-seed" placeholder="任意のクライアントシード" style="flex:1;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:var(--muted);" />
+        <button id="regenerate-server-seed" class="btn ghost" style="width:160px;padding:10px;">サーバー種公開（コミット）</button>
+      </div>
+
+      <div style="font-size:12px;color:var(--muted);">
+        Provably-fair（擬似）：サーバーシードをコミット（ハッシュ表示）→各ラウンドでランダム元として使い、後で開示して検証できます（ここではローカルで模擬）。
+        <div id="server-seed-hash" style="margin-top:6px;color:#ddd;font-weight:700;"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="app-footer">
+    <div style="font-size:13px;color:var(--muted);">プロトタイプ — ゲーム内通貨のみ</div>
+    <div style="display:flex;gap:8px;">
+      <button id="reset-btn" class="btn ghost" style="padding:6px 10px;">初期化</button>
+    </div>
+  </footer>
+</div>
+
+<!-- Scripts: wheel generation, RNG, state, storage -->
+<script>
+/*
+  ブレインロッドルーレット - 単一ファイル版
+  機能:
+  - SVGホイール描画（6スロットでSSR/SR/R/Nを配置）
+  - サーバーシード（コミットハッシュ）+クライアントシードで組み合わせた擬似乱数
+  - localStorageにユーザーデータ保存（coins, tickets, collection, history）
+  - 設定変更とEV表示
+  - PWA / サーバ接続のフックはコメントで示す（実運用時に差し替え）
+*/
+
+/* ---------- 設定（自由に編集可） ---------- */
+const CONFIG = {
+  wheelSlots: 6, // 実際のセグメント数（UIの見た目）
+  probabilities: {
+    SSR: 1.0,   // パーセンテージ（合計が100になるように）
+    SR: 5.0,
+    R: 20.0,
+    N: 74.0
+  },
+  rewards: {
+    SSR: 500,
+    SR: 200,
+    R: 50,
+    N: 10
+  },
+  // デフォルトプレイヤー初期値
+  defaultPlayer: {
+    coins: 1000,
+    tickets: 5,
+    collection: {} // key: itemId -> count
+  },
+  // 重複アイテム変換率: 1つの重複 = coins * ratio
+  duplicateConversionRatio: 0.25,
+  // ルーレット回転のビヘイビア
+  spinConfig: {
+    minRotations: 3,
+    maxRotations: 6,
+    spinDuration: 1600 // ms
+  }
+};
+
+/* ---------- ユーティリティ ---------- */
+
+/* 小さなSHA256実装（ブラウザのcryptoを使う） - Promise  */
+async function sha256Hex(str){
+  const enc = new TextEncoder();
+  const data = enc.encode(str);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+/* ランダムなバイト列（文字列）を作る */
+function randomHex(len=32){
+  const arr = new Uint8Array(len);
+  crypto.getRandomValues(arr);
+  return Array.from(arr).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+/* 小数点以下を整形 */
+function f(n){ return Math.round(n*100)/100; }
+
+/* ---------- ローカルステート管理 ---------- */
+const STORE_KEY = 'brainrod_rolette_v1';
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return null;
+    return JSON.parse(raw);
+  }catch(e){
+    console.warn('loadState error',e);
+    return null;
+  }
+}
+function saveState(state){
+  localStorage.setItem(STORE_KEY, JSON.stringify(state));
+}
+
+/* 初期化 */
+let state = loadState();
+if(!state){
+  state = {
+    player: JSON.parse(JSON.stringify(CONFIG.defaultPlayer)),
+    serverSeed: null, // plain string, only stored in prototype. 本来はサーバー側で秘密管理
+    serverSeedHash: null,
+    history: []
+  };
+  saveState(state);
+}
+
+/* ---------- UI参照と初期表示 ---------- */
+const dom = {
+  wheelRoot: document.getElementById('wheel-root'),
+  coinBalance: document.getElementById('coin-balance'),
+  ticketCount: document.getElementById('ticket-count'),
+  resultTitle: document.getElementById('result-title'),
+  resultDetail: document.getElementById('result-detail'),
+  collectionEl: document.getElementById('collection'),
+  historyEl: document.getElementById('history'),
+  spinOnceBtn: document.getElementById('spin-once'),
+  spin10Btn: document.getElementById('spin-10'),
+  evVal: document.getElementById('ev-val'),
+  pSSR: document.getElementById('p-SSR'),
+  pSR: document.getElementById('p-SR'),
+  pR: document.getElementById('p-R'),
+  pN: document.getElementById('p-N'),
+  regenerateServerSeedBtn: document.getElementById('regenerate-server-seed'),
+  serverSeedHashEl: document.getElementById('server-seed-hash'),
+  clientSeedInput: document.getElementById('client-seed'),
+  resetBtn: document.getElementById('reset-btn'),
+  openSettingsBtn: document.getElementById('open-settings')
+};
+
+/* ---------- ルーレット設計ロジック ---------- */
+/* 重み配列を作る（確率 -> 重み） */
+function buildWeightArray(probObj){
+  // returns [{rarity, weight}, ...] for convenience
+  return Object.entries(probObj).map(([k,v]) => ({rarity:k, weight: v}));
+}
+
+/* ランダムにレア度を選ぶ（確率表に基づく）*/
+function pickRarityUsingRandom(){
+  const probs = CONFIG.probabilities;
+  const r = Math.random()*100;
+  let cum = 0;
+  for(const key of ['SSR','SR','R','N']){
+    cum += probs[key];
+    if(r <= cum) return key;
+  }
+  return 'N';
+}
+
+/* Provably-fair: combine serverSeed + clientSeed + nonce -> deterministic number
+   We'll use HMAC-like approach: sha256(serverSeed + ":" + clientSeed + ":" + nonce)
+   Return an integer value in [0, 2^32)
+*/
+async function deterministicRandomFromSeeds(serverSeed, clientSeed, nonce){
+  const input = serverSeed + ':' + (clientSeed||'') + ':' + nonce;
+  const hash = await sha256Hex(input);
+  // take first 8 hex chars -> 32bit
+  const first8 = hash.slice(0,8);
+  const intVal = parseInt(first8, 16);
+  // normalize to 0..1
+  const max32 = 0xFFFFFFFF;
+  return {hash, value: intVal / max32};
+}
+
+/* pickRarity using provably fair value */
+function pickRarityFromValue(v){
+  // v in [0,1)
+  const probs = CONFIG.probabilities;
+  let cum = 0;
+  for(const key of ['SSR','SR','R','N']){
+    cum += probs[key]/100.0;
+    if(v < cum) return key;
+  }
+  return 'N';
+}
+
+/* ---------- Wheel UI: SVG 作成 ---------- */
+function buildWheelSVG(){
+  // We'll create 6 segments visually. Each segment will be assigned a rarity by distribution,
+  // but the rarity selection for a single spin uses RNG, independent of segment colors.
+  const size = 1000; // viewbox size
+  const cx = size/2, cy = size/2, r = size*0.42;
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+  svg.setAttribute('width','100%');
+  svg.setAttribute('height','100%');
+  svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+
+  // create group that will be rotated for spin
+  const g = document.createElementNS(svgNS, 'g');
+  g.setAttribute('id','wheel-group');
+  g.setAttribute('transform', `translate(${cx},${cy})`);
+  svg.appendChild(g);
+
+  // segments
+  const segments = CONFIG.wheelSlots;
+  const anglePer = 360/segments;
+
+  // a simple pattern of labels for look
+  const labels = ['SSR','R','SR','N','R','N'];
+  for(let i=0;i<segments;i++){
+    const startAngle = (i*anglePer - 90) * Math.PI/180;
+    const endAngle = ((i+1)*anglePer - 90) * Math.PI/180;
+    const x1 = Math.cos(startAngle)*r;
+    const y1 = Math.sin(startAngle)*r;
+    const x2 = Math.cos(endAngle)*r;
+    const y2 = Math.sin(endAngle)*r;
+    const large = 0;
+    const path = document.createElementNS(svgNS,'path');
+    const d = `M 0 0 L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} Z`;
+    path.setAttribute('d', d);
+    const label = labels[i % labels.length];
+    const col = label === 'SSR' ? 'var(--ssr)' : label === 'SR' ? 'var(--sr)' : label === 'R' ? 'var(--r)' : 'var(--n)';
+    path.setAttribute('fill', col);
+    path.setAttribute('stroke','rgba(0,0,0,0.25)');
+    path.setAttribute('data-seg', i);
+    g.appendChild(path);
+
+    // text
+    const midAngle = ((i+0.5)*anglePer - 90) * Math.PI/180;
+    const tx = Math.cos(midAngle)*(r*0.6);
+    const ty = Math.sin(midAngle)*(r*0.6);
+    const txt = document.createElementNS(svgNS,'text');
+    txt.setAttribute('x', tx);
+    txt.setAttribute('y', ty);
+    txt.setAttribute('fill','#2b1a00');
+    txt.setAttribute('text-anchor','middle');
+    txt.setAttribute('dominant-baseline','middle');
+    txt.setAttribute('font-size', Math.round(size*0.06));
+    txt.setAttribute('font-weight','700');
+    txt.textContent = label;
+    g.appendChild(txt);
+  }
+
+  // center circle
+  const center = document.createElementNS(svgNS,'circle');
+  center.setAttribute('cx',0);
+  center.setAttribute('cy',0);
+  center.setAttribute('r', r*0.28);
+  center.setAttribute('fill','var(--primary)');
+  center.setAttribute('stroke','rgba(0,0,0,0.2)');
+  g.appendChild(center);
+
+  // center text (spin) - we'll overlay an HTML button above it in DOM
+  // but include a decorative text
+  const centerTxt = document.createElementNS(svgNS,'text');
+  centerTxt.setAttribute('x',0);
+  centerTxt.setAttribute('y',0);
+  centerTxt.setAttribute('text-anchor','middle');
+  centerTxt.setAttribute('dominant-baseline','middle');
+  centerTxt.setAttribute('font-size', Math.round(size*0.06));
+  centerTxt.setAttribute('font-weight','900');
+  centerTxt.setAttribute('fill','#2b1a00');
+  centerTxt.textContent = 'SPIN';
+  g.appendChild(centerTxt);
+
+  // pointer at top
+  const pointer = document.createElementNS(svgNS,'polygon');
+  pointer.setAttribute('points', `${cx-10},8 ${cx+10},8 ${cx},52`);
+  pointer.setAttribute('fill','var(--accent)');
+  pointer.setAttribute('transform', `translate(0,0)`);
+  // pointer will be outside of wheel group
+  svg.appendChild(pointer);
+
+  // overlay an HTML button centered on the wheel (absolute)
+  const wrapper = document.createElement('div');
+  wrapper.style.position = 'relative';
+  wrapper.style.width = '100%';
+  wrapper.style.height = '100%';
+  wrapper.appendChild(svg);
+
+  dom.wheelRoot.innerHTML = '';
+  dom.wheelRoot.appendChild(wrapper);
+
+  // create center HTML button
+  const spinBtn = document.createElement('div');
+  spinBtn.className = 'spin-btn float';
+  spinBtn.id = 'spin-center';
+  spinBtn.textContent = 'SPIN';
+  spinBtn.style.cursor='pointer';
+  spinBtn.style.userSelect='none';
+  spinBtn.style.zIndex=10;
+  // append over wheel via absolute positioning
+  spinBtn.style.position='absolute';
+  spinBtn.style.left='50%';
+  spinBtn.style.top='50%';
+  spinBtn.style.transform='translate(-50%,-50%)';
+  spinBtn.style.boxShadow='0 8px 20px rgba(0,0,0,0.35)';
+  wrapper.appendChild(spinBtn);
+
+  // expose some references for animation
+  return {svg, group: g, spinBtn, pointer};
+}
+
+/* ---------- Spinアニメーション制御 ---------- */
+
+/* current rotation state */
+let currentRotation = 0;
+let isSpinning = false;
+
+/* perform spin:
+   - determine randomness (provably fair or local RNG)
+   - determine target rarity and reward
+   - animate wheel rotation to land on a segment that visually corresponds (we map rarity -> some target segment for show)
+*/
+async function doSpinBatch(count = 1){
+  if(isSpinning) return;
+  if(state.player.tickets <= 0 && count > 0){
+    showResult("チケットがありません","チケットを購入する/受け取る手段を提供してください");
+    return;
+  }
+
+  // do sequential spins for simplicity in prototype
+  for(let i=0;i<count;i++){
+    if(state.player.tickets <= 0) {
+      showResult("チケット不足","連続スピンを中止しました");
+      break;
+    }
+    await doSingleSpin();
+    // small delay between spins
+    await new Promise(res=>setTimeout(res, 300));
+  }
+}
+
+/* a single spin run */
+async function doSingleSpin(){
+  if(isSpinning) return;
+  isSpinning = true;
+
+  // consume ticket
+  state.player.tickets = Math.max(0, state.player.tickets-1);
+  renderStatus();
+
+  // choose randomness source:
+  // If a serverSeed exists (コミット済み), use provably-fair deterministicRandomFromSeeds
+  // else use Math.random()
+  const clientSeed = dom.clientSeedInput.value.trim() || (Math.random().toString(36).slice(2,12));
+  const nonce = (state.history ? state.history.length : 0) + 1;
+
+  let randValue = Math.random();
+  let usedHash = null;
+  if(state.serverSeed){
+    const det = await deterministicRandomFromSeeds(state.serverSeed, clientSeed, nonce);
+    randValue = det.value;
+    usedHash = det.hash;
+  }else{
+    // also create a fake hash for transparency
+    usedHash = await sha256Hex('local:' + clientSeed + ':' + nonce + ':' + Math.random());
+  }
+
+  // pick rarity by value
+  const rarity = pickRarityFromValue(randValue);
+
+  // compute reward
+  const reward = CONFIG.rewards[rarity] || 0;
+
+  // apply reward
+  state.player.coins += reward;
+
+  // update collection
+  const itemId = `BR-${rarity}-${Math.floor(Math.random()*100000)}`; // prototype: unique id to track duplicates
+  // if want duplicates to be meaningful, use a deterministic pool of IDs per rarity
+  if(!state.player.collection[rarity]) state.player.collection[rarity] = 0;
+  state.player.collection[rarity] += 1;
+
+  // duplicate conversion: in prototype, we convert >X duplicates into coins automatically
+  // here we simply convert when count>5 for a rarity (example rule)
+  const dupConverted = tryConvertDuplicates(rarity);
+
+  // record history
+  const record = {
+    time: new Date().toISOString(),
+    rarity,
+    reward,
+    nonce,
+    clientSeed: clientSeed,
+    serverHashUsed: usedHash
+  };
+  state.history.unshift(record);
+  // trim history length
+  if(state.history.length > 200) state.history.length = 200;
+
+  // prepare visual spin: map rarity to a visual target angle (choose a segment index matching rarity)
+  const visualIndex = visualIndexForRarity(rarity);
+  await animateWheelToIndex(visualIndex);
+
+  // persist state
+  saveState(state);
+
+  // show result
+  showResult(`${rarity}!!`, `+${reward}コイン  （重複変換: +${dupConverted}）`);
+
+  isSpinning = false;
+  renderAll();
+}
+
+/* duplicate conversion: convert every 6th of same rarity to coins (example) */
+function tryConvertDuplicates(rarity){
+  const count = state.player.collection[rarity] || 0;
+  let converted = 0;
+  const threshold = 6; // every 6 duplicates -> convert to coins
+  while(count - converted*threshold >= threshold){
+    converted++;
+  }
+  if(converted>0){
+    const convCoins = Math.floor(CONFIG.rewards[rarity] * CONFIG.duplicateConversionRatio) * converted;
+    state.player.coins += convCoins;
+    // reduce collection
+    state.player.collection[rarity] -= converted*threshold;
+    return convCoins;
+  }
+  return 0;
+}
+
+/* map rarity to a segment index for visual landing (prototype mapping) */
+function visualIndexForRarity(rarity){
+  // We'll map rarities to certain indices so landing looks meaningful.
+  // segments: 0..5
+  const map = {
+    SSR: 0,
+    SR: 2,
+    R: 1,
+    N: 3
+  };
+  const base = map[rarity] !== undefined ? map[rarity] : 3;
+  // add small random within +/-1 to vary visuals
+  const add = Math.floor(Math.random()*2); // 0 or 1
+  return (base + add) % CONFIG.wheelSlots;
+}
+
+/* animate wheel so that a target segment aligns with pointer
+   We maintain currentRotation (degrees). We rotate the wheel group to targetAngle.
+*/
+function degToRad(d){ return d * Math.PI / 180; }
+function radToDeg(r){ return r * 180 / Math.PI; }
+
+function getWheelGroup(){
+  return document.querySelector('#wheel-group');
+}
+
+async function animateWheelToIndex(index){
+  const group = getWheelGroup();
+  if(!group) return;
+  const segments = CONFIG.wheelSlots;
+  const anglePer = 360/segments;
+  // pointer at top corresponds to -90deg offset. We want the center of target segment at top.
+  // compute angle that puts segment center at pointer:
+  const targetCenterAngle = (index+0.5)*anglePer;
+  // convert to rotation degrees needed: rotate so that that center is at -90deg
+  const desiredRotation = - (targetCenterAngle - 90);
+  // normalize to nearest rotation adding multiple turns
+  const minTurns = CONFIG.spinConfig.minRotations;
+  const maxTurns = CONFIG.spinConfig.maxRotations;
+  const extraTurns = minTurns + Math.floor(Math.random() * (maxTurns - minTurns + 1));
+  // compute finalRotation = extraTurns*360 + desiredRotation, but we want continuity from currentRotation
+  // choose finalRotation that is > currentRotation
+  let finalRotation = extraTurns*360 + desiredRotation;
+  while(finalRotation <= currentRotation){
+    finalRotation += 360;
+  }
+
+  const duration = CONFIG.spinConfig.spinDuration + Math.random()*200; // small jitter
+  // animate via CSS transition
+  group.style.transition = `transform ${duration}ms cubic-bezier(.2,.9,.1,1)`;
+  group.style.transform = `translate(0,0) rotate(${finalRotation}deg)`;
+  // wait until done
+  await new Promise(res => {
+    setTimeout(()=> {
+      // cleanup inline style to avoid accumulation of transition properties
+      group.style.transition = '';
+      currentRotation = finalRotation % 360;
+      // apply transform as inline to keep position
+      group.style.transform = `translate(0,0) rotate(${currentRotation}deg)`;
+      res();
+    }, duration + 40);
+  });
+}
+
+/* ---------- UI render helpers ---------- */
+function renderStatus(){
+  dom.coinBalance.textContent = state.player.coins.toLocaleString() + 'コイン';
+  dom.ticketCount.textContent = state.player.tickets + '枚';
+}
+
+function renderCollection(){
+  dom.collectionEl.innerHTML = '';
+  // show rarities in order SSR,SR,R,N
+  const order = ['SSR','SR','R','N'];
+  for(const r of order){
+    const count = state.player.collection[r] || 0;
+    const card = document.createElement('div');
+    card.className = 'card-item rarity-' + r;
+    card.innerHTML = `<div style="font-weight:900">${r}</div><div style="font-size:20px;margin-top:6px">${count}</div><div style="font-size:12px;color:var(--muted);">報酬:${CONFIG.rewards[r]||0}</div>`;
+    dom.collectionEl.appendChild(card);
+  }
+}
+
+function renderHistory(){
+  dom.historyEl.innerHTML = '';
+  state.history.slice(0,20).forEach(h=>{
+    const el = document.createElement('div');
+    const t = new Date(h.time);
+    el.innerHTML = `<div style="font-weight:800">${h.rarity} +${h.reward}c</div><div style="font-size:12px;color:var(--muted)">${t.toLocaleString()}</div>`;
+    dom.historyEl.appendChild(el);
+  });
+}
+
+/* show result card */
+function showResult(title, detail){
+  dom.resultTitle.textContent = title;
+  dom.resultDetail.textContent = detail;
+}
+
+/* EV（期待値）計算 */
+function computeEV(){
+  const probs = CONFIG.probabilities;
+  let ev = 0;
+  for(const k of Object.keys(CONFIG.probabilities)){
+    const p = probs[k]/100.0;
+    const v = CONFIG.rewards[k]||0;
+    ev += p * v;
+  }
+  return ev;
+}
+
+/* render EV and probabilities */
+function renderProbabilityAndEV(){
+  dom.pSSR.textContent = CONFIG.probabilities.SSR + '%';
+  dom.pSR.textContent = CONFIG.probabilities.SR + '%';
+  dom.pR.textContent = CONFIG.probabilities.R + '%';
+  dom.pN.textContent = CONFIG.probabilities.N + '%';
+  dom.evVal.textContent = `${f(computeEV())} コイン（1スピン期待値）`;
+}
+
+/* render server seed hash if exists */
+function renderServerSeedHash(){
+  if(state.serverSeedHash){
+    dom.serverSeedHashEl.textContent = `Server seed hash: ${state.serverSeedHash.slice(0,12)}... (click to reveal in console)`;
+  }else{
+    dom.serverSeedHashEl.textContent = `Server seed: 未設定（ローカルランダム運用）`;
+  }
+}
+
+/* global render */
+function renderAll(){
+  renderStatus();
+  renderCollection();
+  renderHistory();
+  renderProbabilityAndEV();
+  renderServerSeedHash();
+}
+
+/* ---------- Event bindings ---------- */
+const wheelUI = buildWheelSVG();
+renderAll();
+
+/* begin button hooks */
+document.getElementById('spin-center').addEventListener('click', ()=> doSpinBatch(1));
+dom.spinOnceBtn.addEventListener('click', ()=> doSpinBatch(1));
+dom.spin10Btn.addEventListener('click', ()=> doSpinBatch(10));
+dom.resetBtn.addEventListener('click', ()=> {
+  if(confirm('本当に初期化しますか？（保存データが消えます）')){
+    localStorage.removeItem(STORE_KEY);
+    location.reload();
+  }
+});
+
+/* regenerate server seed (commit) */
+dom.regenerateServerSeedBtn.addEventListener('click', async ()=>{
+  const seed = randomHex(32);
+  state.serverSeed = seed;
+  state.serverSeedHash = await sha256Hex(seed);
+  saveState(state);
+  renderServerSeedHash();
+  alert('サーバーシードをローカルで生成しました（プロトタイプ）。本来はサーバー側で安全に保管します。');
+});
+
+/* open settings (for prototype, just show simple prompt to change probs) */
+dom.openSettingsBtn.addEventListener('click', async ()=>{
+  const pSSR = prompt('SSR確率（%）', CONFIG.probabilities.SSR);
+  const pSR = prompt('SR確率（%）', CONFIG.probabilities.SR);
+  const pR = prompt('R確率（%）', CONFIG.probabilities.R);
+  const pN = prompt('N確率（%）', CONFIG.probabilities.N);
+  if(!pSSR || !pSR || !pR || !pN) return;
+  const tot = Number(pSSR)+Number(pSR)+Number(pR)+Number(pN);
+  if(Math.abs(tot-100) > 0.01){
+    alert('合計が100%になっていません。合計を100にしてください。変更を中止します。');
+    return;
+  }
+  CONFIG.probabilities.SSR = Number(pSSR);
+  CONFIG.probabilities.SR = Number(pSR);
+  CONFIG.probabilities.R = Number(pR);
+  CONFIG.probabilities.N = Number(pN);
+  saveState(state);
+  renderProbabilityAndEV();
+  alert('確率を更新しました（プロトタイプ）');
+});
+
+/* initial player data ensure */
+if(!state.player || !state.player.coins){
+  state.player = JSON.parse(JSON.stringify(CONFIG.defaultPlayer));
+}
+
+/* initial render */
+renderAll();
+
+/* ---------- convenience: add keyboard debug (desktop) ---------- */
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'g'){ // give ticket
+    state.player.tickets += 1;
+    saveState(state);
+    renderStatus();
+  }
+  if(e.key === 'c'){ // give coins
+    state.player.coins += 1000;
+    saveState(state);
+    renderStatus();
+  }
+});
+
+/* ---------- Notes for server / PWA integration (comments) ----------
+- PWA:
+  - manifest.json を作成して <link rel="manifest" href="/manifest.json">
+  - service worker を登録して静的アセットをキャッシュ
+- Server-side provably fair:
+  - サーバーは定期的に serverSeed を生成し、そのハッシュを公開(commit)する
+  - プレイヤーが spin を要求するとき、サーバーは nonce をインクリメントして spin結果を決定。後で serverSeed を公開して検証可能にする
+  - 決してサーバーのseedをクライアント側に直接渡さない（ここはプロトタイプでローカルに生成しているため注意）
+- Firebase / Supabase:
+  - ユーザー認証、DB保存（coins,tickets,history）に使えます
+  - スピンの結果決定はサーバー側で行い、結果のみクライアントに返す形が安全
+- Analytics:
+  - スピン回数、滞在時間、購入率（課金する場合）を計測してバランス調整
+--------------------------------------------------------------- */
+
+</script>
+</body>
+</html>
